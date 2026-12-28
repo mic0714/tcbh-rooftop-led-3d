@@ -311,14 +311,31 @@ P1_X.forEach((x, idx) => {
 });
 
 // 5. BR1 plan bracing (40x40x5 angle diagonal in plan at S1 levels)
-const planBraceBays = [0, 3, 13, 16];
+// Exact bay layout & diagonal direction matching J9168-RCF-0016 Plan View (T6 -> T8):
+//   f_to_r: P1 front at left post (i) -> SB1/SB2 rear at right post (i+1)
+//   r_to_f: SB1/SB2 rear at left post (i) -> P1 front at right post (i+1)
+// Note: P1_X is mirrored so higher index moves rightward? No: P1_X[0] = T6 (left), P1_X[17] = T8 (right)
+const planBraceSpecs = [
+  { bay: 0,  dir: 'f_to_r' }, // 1500mm (Detail P)
+  { bay: 2,  dir: 'r_to_f' }, // 1500mm
+  { bay: 4,  dir: 'f_to_r' }, // 1500mm
+  { bay: 6,  dir: 'r_to_f' }, // 1500mm
+  { bay: 7,  dir: 'r_to_f' }, // 1000mm (left of T7)
+  { bay: 9,  dir: 'f_to_r' }, // 1450mm (right of T7)
+  { bay: 11, dir: 'r_to_f' }, // 1500mm
+  { bay: 13, dir: 'f_to_r' }, // 1500mm
+  { bay: 15, dir: 'r_to_f' }, // 1500mm
+  { bay: 16, dir: 'r_to_f' }, // 1000mm (adjacent to T8)
+];
 S1_Z.forEach((z, li) => {
-  planBraceBays.forEach(i => {
-    const x1 = P1_X[i], x2 = P1_X[i+1];
-    addBeam('br1_p', [x1, Y_P1 - 25, z + 35], [x2, Y_MAIN + 30, z + 35], 40, 40, {
-      title: `BR1 Plan Brace B${i+1}-L${li+1}`, size: '40×40×5 Angle', grade: 'S275 J0',
+  planBraceSpecs.forEach(({ bay, dir }) => {
+    const x1 = P1_X[bay], x2 = P1_X[bay + 1];
+    const pStart = dir === 'f_to_r' ? [x1, Y_P1 - 25, z + 35] : [x1, Y_MAIN + 30, z + 35];
+    const pEnd   = dir === 'f_to_r' ? [x2, Y_MAIN + 30, z + 35] : [x2, Y_P1 - 25, z + 35];
+    addBeam('br1_p', pStart, pEnd, 40, 40, {
+      title: `BR1 Plan Brace B${bay + 1}-L${li + 1}`, size: '40×40×5 Angle', grade: 'S275 J0',
       lvl: fmtPD(z + 35),
-      note: 'Ref. RCF-0019 Detail P / U / V1 / V2. Confirm diagonal angle clears SB1/SB2 stiffeners & curtain wall brackets.'
+      note: 'Ref. RCF-0016 / RCF-0019 Detail P, U, V1 & V2. Confirm diagonal angle clears SB1/SB2 stiffeners & curtain wall brackets.'
     });
   });
 });
