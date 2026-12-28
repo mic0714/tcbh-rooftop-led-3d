@@ -274,6 +274,7 @@ P1_X.forEach((x, idx) => {
 // 3. T1 horizontal tie beams (NEW in Rev 1 — BD Madam Chan #4, 40x40x5 SHS under S1!)
 S1_Z.forEach((z, li) => {
   for (let i = 0; i < P1_X.length - 1; i++) {
+    if (i === 8) continue; // Keep T7 520mm split bay disconnected (expansion/column clearance)
     const x1 = P1_X[i], x2 = P1_X[i+1];
     addBeam('t1', [x1, Y_P1 - 140, z - 45], [x2, Y_P1 - 140, z - 45], 40, 40, {
       title: `T1 Tie Beam Bay ${i+1}-L${li+1} (NEW)`, size: '40×40×5 SHS', grade: 'S275 J0H',
