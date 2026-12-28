@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Rooftop LED Wall Sub-frame 3D Viewer (Rev 1 — J9168-RCF-0015 to 0020)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft JhengHei", sans-serif; background: #f3f4f6; color: #111827; }
+  #app { display: flex; width: 100%; height: 100%; }
+
+  /* Sidebar matching reference screenshot */
+  #sidebar {
+    width: 270px; min-width: 270px; height: 100%;
+    background: #ffffff; border-right: 1px solid #d1d5db;
+    display: flex; flex-direction: column; overflow-y: auto;
+    padding: 14px 14px 16px; gap: 14px; z-index: 10;
+    box-shadow: 2px 0 12px rgba(0,0,0,0.04);
+  }
+  #sidebar h1 { font-size: 16px; line-height: 1.25; font-weight: 700; color: #0f172a; }
+  .subtitle { font-size: 11px; line-height: 1.4; color: #64748b; margin-top: 4px; }
+  .badge-rev {
+    display: inline-block; background: #dbeafe; color: #1d4ed8; font-size: 10px;
+    font-weight: 700; padding: 2px 6px; border-radius: 4px; margin-top: 5px;
+  }
+
+  .section-title { font-size: 11px; font-weight: 700; color: #334155; text-transform: none; margin-bottom: 6px; letter-spacing: 0.01em; }
+  .btn-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+  .btn {
+    padding: 5px 10px; font-size: 11.5px; font-weight: 500;
+    background: #f8fafc; color: #1e293b; border: 1px solid #cbd5e1;
+    border-radius: 5px; cursor: pointer; transition: all 0.12s;
+  }
+  .btn:hover { background: #e2e8f0; border-color: #94a3b8; }
+  .btn.active { background: #0284c7; color: #fff; border-color: #0369a1; }
+
+  .conn-list { display: flex; flex-direction: column; gap: 5px; }
+  .conn-btn {
+    text-align: left; padding: 6px 9px; font-size: 11.5px;
+    background: #f8fafc; color: #1e293b; border: 1px solid #cbd5e1;
+    border-radius: 5px; cursor: pointer; transition: all 0.12s;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .conn-btn:hover { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+  .conn-tag { font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px; background: #fee2e2; color: #b91c1c; }
+
+  .layer-list { display: flex; flex-direction: column; gap: 7px; }
+  .layer-item { display: flex; align-items: flex-start; gap: 7px; font-size: 11.5px; cursor: pointer; user-select: none; }
+  .layer-item input { margin-top: 2px; cursor: pointer; accent-color: #0284c7; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; margin-top: 3px; flex-shrink: 0; border: 1px solid rgba(0,0,0,0.2); }
+  .layer-info { flex: 1; line-height: 1.25; }
+  .layer-name { font-weight: 600; color: #0f172a; }
+  .layer-desc { font-size: 10px; color: #64748b; }
+  .layer-count { font-size: 10.5px; font-weight: 600; color: #475569; white-space: nowrap; }
+
+  .checks-box {
+    background: #fffbeb; border: 1px solid #fcd34d; border-radius: 6px; padding: 8px 10px;
+    font-size: 10.5px; line-height: 1.45; color: #78350f;
+  }
+  .checks-box strong { display: block; margin-bottom: 3px; color: #92400e; font-size: 11px; }
+  .checks-box ul { padding-left: 14px; }
+  .checks-box li { margin-bottom: 2px; }
+
+  /* Main 3D Viewport */
+  #viewport { flex: 1; position: relative; background: linear-gradient(180deg, #e2e8f0 0%, #f1f5f9 45%, #f8fafc 100%); overflow: hidden; }
+  #canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  #canvas:active { cursor: grabbing; }
+
+  /* Floating Top Toolbar */
+  #toolbar {
+    position: absolute; top: 12px; left: 12px; display: flex; flex-wrap: wrap; gap: 6px; z-index: 5;
+  }
+  .tb-btn {
+    padding: 6px 12px; font-size: 12px; font-weight: 600;
+    background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1;
+    border-radius: 6px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    transition: all 0.12s;
+  }
+  .tb-btn:hover { background: #f1f5f9; }
+  .tb-btn.primary { background: #0284c7; color: #ffffff; border-color: #0369a1; }
+  .tb-btn.primary:hover { background: #0369a1; }
+  .tb-btn.warn { background: #7c3aed; color: #ffffff; border-color: #6d28d9; }
+  .tb-btn.measure-on { background: #dc2626; color: #ffffff; border-color: #b91c1c; }
+
+  /* Selected part inspector */
+  #inspector {
+    position: absolute; bottom: 32px; right: 14px; width: 275px;
+    background: rgba(255,255,255,0.96); backdrop-filter: blur(6px);
+    border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.12); font-size: 11.5px; display: none; z-index: 6;
+  }
+  #inspector .ins-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  #inspector .ins-title { font-weight: 700; font-size: 12.5px; color: #0f172a; }
+  #inspector .ins-close { cursor: pointer; font-size: 14px; color: #64748b; padding: 0 4px; }
+  #inspector .ins-row { margin: 2px 0; color: #334155; }
+  #inspector .ins-row span { font-weight: 600; color: #0f172a; }
+  #inspector .ins-note { margin-top: 6px; padding-top: 6px; border-top: 1px solid #e2e8f0; color: #b45309; font-size: 10.5px; line-height: 1.35; }
+
+  /* Measure badge */
+  #measure-hud {
+    position: absolute; top: 52px; left: 12px; background: #fef2f2; border: 1px solid #fca5a5;
+    color: #991b1b; padding: 6px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
+    display: none; z-index: 6; box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  }
+
+  /* Bottom hint */
+  #hint {
+    position: absolute; bottom: 8px; left: 12px; font-size: 11px; color: #475569;
+    background: rgba(255,255,255,0.78); padding: 3px 8px; border-radius: 4px; pointer-events: none;
+  }
+  #stats {
+    position: absolute; top: 14px; right: 14px; font-size: 10.5px; color: #475569;
+    background: rgba(255,255,255,0.86); padding: 4px 8px; border-radius: 5px; border: 1px solid #e2e8f0;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div>
+      <h1>Rooftop LED wall sub-frame</h1>
+      <div class="subtitle">Based on drawings <strong>J9168-RCF-0015 to 0020</strong>, Rev 1 Draft for BD Review (23 Dec 2026). All sizes in mm.</div>
+      <div class="badge-rev">REV 1 — INCLUDES T1 TIE BEAMS</div>
+    </div>
+
+    <div>
+      <div class="section-title">Views</div>
+      <div class="btn-grid">
+        <button class="btn active" onclick="setPreset('iso')">ISO</button>
+        <button class="btn" onclick="setPreset('front')">Front</button>
+        <button class="btn" onclick="setPreset('behind')">Behind</button>
+        <button class="btn" onclick="setPreset('subframe')">Sub frame</button>
+        <button class="btn" onclick="setPreset('top')">Top</button>
+        <button class="btn" onclick="setPreset('side')">Side</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Connections &amp; Critical Joints</div>
+      <div class="conn-list">
+        <button class="conn-btn" onclick="focusJoint('t1')"><span>Tie beam T1 &amp; V1/V2</span><span class="conn-tag">NEW</span></button>
+        <button class="conn-btn" onclick="focusJoint('plan_brace')"><span>Plan brace BR1 (Detail P)</span></button>
+        <button class="conn-btn" onclick="focusJoint('detail_m')"><span>Detail M (Line T7, 520mm)</span></button>
+        <button class="conn-btn" onclick="focusJoint('detail_f')"><span>Detail F (Top rail + B1)</span></button>
+        <button class="conn-btn" onclick="focusJoint('detail_h')"><span>Detail H (Bottom rail)</span></button>
+        <button class="conn-btn" onclick="focusJoint('detail_cc')"><span>Detail CC (Bottom 51° brace)</span><span class="conn-tag">FIX</span></button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Show or hide</div>
+      <div class="layer-list" id="layer-list"></div>
+    </div>
+
+    <div class="checks-box">
+      <strong>Site Installation Checkpoints</strong>
+      <ul>
+        <li><strong>T1 under S1 (Rev 1):</strong> Verify bolt wrench clearance between T1 (40×40×5), S1 end plate &amp; vertical BR1.</li>
+        <li><strong>Line T7 (520mm split):</strong> Confirm Detail M double-post spacing clears SB3 column flange &amp; cladding.</li>
+        <li><strong>Facade clearance:</strong> Check 100mm min. top / 20mm min. side margin vs curtain wall glass after 130mm outward push.</li>
+        <li><strong>Cladding &amp; maintenance:</strong> Verify rear access corridor behind BR1 cross bracing.</li>
+      </ul>
+    </div>
+  </aside>
+
+  <main id="viewport">
+    <div id="toolbar">
+      <button id="btn-measure" class="tb-btn" onclick="toggleMeasure()">Measure</button>
+      <button id="btn-xray" class="tb-btn primary" onclick="toggleXray()">See-through panels and main frame</button>
+      <button id="btn-t1hi" class="tb-btn" onclick="toggleT1Highlight()">Highlight T1 (Rev 1)</button>
+      <button class="tb-btn" onclick="setPreset('iso')">Reset</button>
+    </div>
+    <div id="stats">23,952 × 6,000 mm • T6 (Left) → T7 → T8 (Right) • Y-Z BR1 + 51° Det. CC</div>
+    <div id="measure-hud">Measure mode ON: Click 2 points on members to measure distance (mm).</div>
+    <canvas id="canvas"></canvas>
+    <div id="inspector">
+      <div class="ins-head">
+        <div class="ins-title" id="ins-title">Member</div>
+        <div class="ins-close" onclick="closeInspector()">&times;</div>
+      </div>
+      <div class="ins-row">Size: <span id="ins-size">-</span></div>
+      <div class="ins-row">Grade: <span id="ins-grade">-</span></div>
+      <div class="ins-row">Length: <span id="ins-len">-</span></div>
+      <div class="ins-row">Level: <span id="ins-lvl">-</span></div>
+      <div class="ins-note" id="ins-note"></div>
+    </div>
+    <div id="hint">Drag to turn, scroll or pinch to zoom, right-drag to pan. Click a part for its size &amp; inspection note.</div>
+  </main>
+</div>
+
+<script>
+// =============================================================================
+// EXACT GEOMETRY FROM LAMBETH DRAWINGS J9168-RCF-0015 to 0020 (23 Dec 2026)
+// Coordinate System (mm):
+//   X: 0 .. 24,020 (Left T6 side -> Right T8 side)
+//   Y: 0 (SB1/SB2 front face) -> +750 (LED front face)
+//   Z: 0 (+149.50 mPD slab) -> +6,630 (+156.13 mPD top LED rail)
+// =============================================================================
+
+const BASE_PD = 149.50;
+const P1_SPACINGS = [1500,1500,1500,1500,1500,1500,1500,1000, 520, 1450,1500,1500,1500,1500,1500,1500,1000];
+const FRAME_W = 24020; // 250 + sum(spacings) + 300
+const P1_X_RAW = [250];
+for (const dx of P1_SPACINGS) P1_X_RAW.push(P1_X_RAW[P1_X_RAW.length - 1] + dx);
+// Flip X so looking from Front (+Y -> -Y), T6 is on the LEFT and T8 is on the RIGHT
+const P1_X = P1_X_RAW.map(x => FRAME_W - x);
+const GRID_T6_X = FRAME_W - 250;
+const GRID_T7_X = (P1_X[8] + P1_X[9]) / 2;
+const GRID_T8_X = P1_X[17];
+
+const S1_Z = [1750, 3850, 5950]; // +151.25, +153.35, +155.45 mPD
+const B1_Z = [630, 2130, 3630, 5130, 6630]; // +150.13 .. +156.13 mPD (6000mm LED height)
+const Y_MAIN = 0;
+const Y_P1 = 567;    // S1 strut length projecting from SB1/SB2 face
+const Y_B1 = 622;    // B1 center slightly in front of P1
+const Y_LED = 685;   // LED cabinet center (front face ~725-750mm)
+
+// Layers metadata
+const LAYERS = [
+  { id: 'p1',    name: 'P1 posts',             desc: '50×50×5 SHS (S275 J0H)',         color: '#1d4ed8', visible: true, count: 0 },
+  { id: 's1',    name: 'S1 struts',            desc: '50×50×5 SHS (567mm proj.)',       color: '#15803d', visible: true, count: 0 },
+  { id: 't1',    name: 'T1 tie beams (Rev 1)', desc: '40×40×5 SHS under S1 (NEW)',      color: '#7c3aed', visible: true, count: 0 },
+  { id: 'br1_v', name: 'BR1 vertical & 51° brace', desc: '40×40×5 angle (Y-Z plane)',   color: '#c2410c', visible: true, count: 0 },
+  { id: 'br1_p', name: 'BR1 plan bracing',     desc: '40×40×5 angle (plan)',            color: '#b91c1c', visible: true, count: 0 },
+  { id: 'b1',    name: 'B1 rails & top angle', desc: '40×40×5 SHS / angle',             color: '#ca8a04', visible: true, count: 0 },
+  { id: 'bk',    name: 'B2 & BK1 brackets',    desc: '100×50×8 / 150×50×10 angle',      color: '#0f766e', visible: true, count: 0 },
+  { id: 'led',   name: 'LED panels',           desc: 'Absen C15-31V2 (for info)',       color: '#64748b', visible: true, count: 0 },
+  { id: 'jb',    name: 'LED joint brackets',   desc: 'JB 3mm plate @ 500mm c/c',        color: '#475569', visible: true, count: 0 },
+  { id: 'main',  name: 'Main frame (SB1/SB2)', desc: 'Roof crown steel context',        color: '#94a3b8', visible: true, count: 0 },
+];
+const layerMap = {};
+LAYERS.forEach(l => layerMap[l.id] = l);
+
+// Global parts list (each part = oriented 3D box segment between p1 and p2)
+const parts = [];
+function addBeam(layer, p1, p2, w, h, meta) {
+  const len = Math.hypot(p2[0]-p1[0], p2[1]-p1[1], p2[2]-p1[2]);
+  parts.push({
+    id: parts.length, layer, p1, p2, w, h,
+    mid: [(p1[0]+p2[0])/2, (p1[1]+p2[1])/2, (p1[2]+p2[2])/2],
+    len: Math.round(len), meta
+  });
+  layerMap[layer].count++;
+}
+
+function fmtPD(z) { return '+' + (BASE_PD + z / 1000).toFixed(2) + ' mPD'; }
+
+// 1. P1 vertical posts (18 Nos., 50x50x5 SHS, from +150.13 to +156.13)
+P1_X.forEach((x, idx) => {
+  const note = (idx === 8 || idx === 9)
+    ? 'Line T7 split bay (520mm c/c, Detail M). Verify bolt clearance & splice plate vs SB3 column flange.'
+    : 'Primary vertical sub-frame post (50×50×5 SHS). Verify alignment against curtain wall mullion grid.';
+  addBeam('p1', [x, Y_P1, B1_Z[0]], [x, Y_P1, B1_Z[4]], 50, 50, {
+    title: `P1 Post #${idx+1}`, size: '50×50×5 SHS', grade: 'S275 J0H',
+    lvl: `${fmtPD(B1_Z[0])} to ${fmtPD(B1_Z[4])}`, note
+  });
+});
+
+// 2. S1 horizontal struts (54 Nos., 3 levels x 18 posts, 50x50x5 SHS, y=0..567)
+P1_X.forEach((x, idx) => {
+  S1_Z.forEach((z, li) => {
+    const isT7 = (idx === 8 || idx === 9);
+    const note = isT7
+      ? 'Detail M strut straddling Grid T7. Check 120×70×8 splice plates & 4× M10 bolts access.'
+      : 'Connects P1 back to main frame SB1/SB2 via 150×65×12 end plate & 2× M10 Grade 8.8 bolts.';
+    addBeam('s1', [x, Y_MAIN, z], [x, Y_P1, z], 50, 50, {
+      title: `S1 Strut P${idx+1}-L${li+1}`, size: '50×50×5 SHS', grade: 'S275 J0H',
+      lvl: fmtPD(z), note
+    });
+  });
+});
+
+// 3. T1 horizontal tie beams (NEW in Rev 1 — BD Madam Chan #4, 40x40x5 SHS under S1!)
+S1_Z.forEach((z, li) => {
+  for (let i = 0; i < P1_X.length - 1; i++) {
+    const x1 = P1_X[i], x2 = P1_X[i+1];
+    addBeam('t1', [x1, Y_P1 - 140, z - 45], [x2, Y_P1 - 140, z - 45], 40, 40, {
+      title: `T1 Tie Beam Bay ${i+1}-L${li+1} (NEW)`, size: '40×40×5 SHS', grade: 'S275 J0H',
+      lvl: fmtPD(z - 45),
+      note: 'ADDED IN REV 1 (23 Dec 2026, Ref. RCF-0019 V1/V2/AA): Runs under S1 connecting P1 posts. Check spanner clearance vs S1 M10 bolts!'
+    });
+  }
+});
+
+// 4. BR1 vertical cross bracing in TRANSVERSE (Y-Z) plane + Bottom Row 51° diagonal brace (Detail CC)
+// Every P1 post carries transverse cross bracing between SB2 (+151.25) & SB2 (+153.35)
+// plus the bottom 51° diagonal knee brace from lower S1 down 600mm to P1 (+150.65 mPD).
+P1_X.forEach((x, idx) => {
+  // Middle tier (+151.25 to +153.35) transverse X-brace (Y-Z plane: between Y_MAIN and Y_P1)
+  const z1 = S1_Z[0], z2 = S1_Z[1];
+  const off = 22; // slight offset along X for near/far face of S1/P1
+  addBeam('br1_v', [x + off, Y_P1, z1], [x + off, Y_MAIN + 30, z2], 40, 40, {
+    title: `BR1 Transverse Brace P${idx+1}-a`, size: '40×40×5 Angle', grade: 'S275 J0',
+    lvl: `${fmtPD(z1)} – ${fmtPD(z2)}`,
+    note: 'Transverse Y-Z plane X-brace (Ref. Section Z / Detail B / Detail BB) connecting P1 back toward SB2. Check walkway & power tray clearance.'
+  });
+  addBeam('br1_v', [x - off, Y_MAIN + 30, z1], [x - off, Y_P1, z2], 40, 40, {
+    title: `BR1 Transverse Brace P${idx+1}-b`, size: '40×40×5 Angle', grade: 'S275 J0',
+    lvl: `${fmtPD(z1)} – ${fmtPD(z2)}`,
+    note: 'Transverse Y-Z plane X-brace (opposite face of S1/P1, Ref. Detail R/S). Includes 50×50×10 packing plate at center crossing.'
+  });
+  // Bottom row 51° diagonal brace (Detail CC): 600mm below S1 (+151.25) -> z = 1150 (+150.65 mPD)
+  const z_bot = z1 - 600;       // 1150 mm (+150.65 mPD)
+  const y_s1  = Y_P1 - 486;     // 600 / tan(51°) ≈ 486 mm back along lower S1
+  addBeam('br1_v', [x, Y_P1, z_bot], [x, y_s1, z1], 40, 40, {
+    title: `BR1 Bottom 51° Brace P${idx+1} (Det. CC)`, size: '40×40×5 Angle', grade: 'S275 J0',
+    lvl: `${fmtPD(z_bot)} to ${fmtPD(z1)}`,
+    note: 'Ref. J9168-RCF-0018 Detail CC: 51° diagonal brace connecting lower S1 (+151.25 mPD) down 600mm to P1 post.'
+  });
+});
+
+// 5. BR1 plan bracing (40x40x5 angle diagonal in plan at S1 levels)
+const planBraceBays = [0, 3, 13, 16];
+S1_Z.forEach((z, li) => {
+  planBraceBays.forEach(i => {
+    const x1 = P1_X[i], x2 = P1_X[i+1];
+    addBeam('br1_p', [x1, Y_P1 - 25, z + 35], [x2, Y_MAIN + 30, z + 35], 40, 40, {
+      title: `BR1 Plan Brace B${i+1}-L${li+1}`, size: '40×40×5 Angle', grade: 'S275 J0',
+      lvl: fmtPD(z + 35),
+      note: 'Ref. RCF-0019 Detail P / U / V1 / V2. Confirm diagonal angle clears SB1/SB2 stiffeners & curtain wall brackets.'
+    });
+  });
+});
+
+// 6. B1 horizontal LED rails (5 levels, 40x40x5 SHS + top angle)
+B1_Z.forEach((z, li) => {
+  const isTop = li === 4;
+  const isBot = li === 0;
+  // Split into 2 segments at T7 for clean inspection
+  addBeam('b1', [FRAME_W, Y_B1, z], [GRID_T7_X + 20, Y_B1, z], 40, 40, {
+    title: `B1 Rail L${li+1} (T6–T7)`, size: isTop ? '40×40×5 SHS + Angle' : '40×40×5 SHS', grade: 'S275 J0H',
+    lvl: fmtPD(z),
+    note: isTop ? 'Detail F top rail. Maintain min. 100mm vertical clearance to curtain wall / coping.' :
+          (isBot ? 'Detail H bottom rail (BK1 bracket). Confirm clearance to cladding (separate submission).' : 'LED mounting rail carrying JB brackets at 500mm c/c.')
+  });
+  addBeam('b1', [GRID_T7_X - 20, Y_B1, z], [0, Y_B1, z], 40, 40, {
+    title: `B1 Rail L${li+1} (T7–T8)`, size: isTop ? '40×40×5 SHS + Angle' : '40×40×5 SHS', grade: 'S275 J0H',
+    lvl: fmtPD(z),
+    note: isTop ? 'Detail F top rail. Maintain min. 100mm vertical clearance to curtain wall / coping.' :
+          (isBot ? 'Detail H bottom rail (BK1 bracket). Confirm clearance to cladding (separate submission).' : 'LED mounting rail carrying JB brackets at 500mm c/c.')
+  });
+});
+
+// 7. B2 (100x50x8) & BK1 (150x50x10) brackets at every P1 × B1 intersection (18 × 5 = 90)
+P1_X.forEach((x, idx) => {
+  B1_Z.forEach((z, li) => {
+    const isBot = li === 0;
+    addBeam('bk', [x, Y_P1, z], [x, Y_B1 + 10, z], isBot ? 100 : 80, isBot ? 100 : 70, {
+      title: `${isBot ? 'BK1' : 'B2'} Bracket P${idx+1}-L${li+1}`,
+      size: isBot ? '150×50×10 Angle (90mm L)' : '100×50×8 Angle (90mm L)',
+      grade: 'S275 J0', lvl: fmtPD(z),
+      note: '2× M10 Grade 8.8 bolts & nuts. Check clearance behind LED cabinet for nut tightening.'
+    });
+  });
+});
+
+// 8. LED panels (48 cols × 4 rows = 192 panels, Absen C15-31V2, 500×1500×77mm)
+const LED_W = 499;
+for (let col = 0; col < 48; col++) {
+  const cx = 34 + col * LED_W + LED_W / 2;
+  for (let row = 0; row < 4; row++) {
+    const z1 = B1_Z[row] + 8, z2 = B1_Z[row+1] - 8;
+    addBeam('led', [cx, Y_LED, z1], [cx, Y_LED, z2], LED_W - 14, 77, {
+      title: `LED Panel C${col+1}-R${row+1}`, size: '500×1500×77mm (9.3kg)', grade: 'Aluminium Profile',
+      lvl: `${fmtPD(z1)} – ${fmtPD(z2)}`,
+      note: 'Absen C15-31V2 (For information only). Solidity ratio 0.50 for wind load.'
+    });
+  }
+}
+
+// 9. JB LED joint brackets (49 cols × 4 rails approx = 196 shown as compact plates)
+for (let col = 0; col < 49; col++) {
+  const jx = 34 + col * LED_W;
+  for (let li = 0; li < 4; li++) {
+    const z = B1_Z[li];
+    addBeam('jb', [jx, Y_B1 + 25, z - 20], [jx, Y_B1 + 25, z + 20], 45, 30, {
+      title: `JB Bracket C${col+1}-L${li+1}`, size: '3mm thk. Plate (80×41×42)', grade: 'S275',
+      lvl: fmtPD(z), note: '2× M6 Grade 8.8 bolts into B1 rail top flange.'
+    });
+  }
+}
+
+// 10. Roof Crown Main Frame Context (SB1/SB2 horizontal beams, SB3 top beam, T6/T7/T8 frames, slab)
+S1_Z.forEach((z, li) => {
+  addBeam('main', [-1000, -140, z], [FRAME_W + 1000, -140, z], 220, 260, {
+    title: li === 2 ? 'Main Frame SB1' : 'Main Frame SB2', size: 'Existing Roof Crown Steel', grade: 'Main Structure',
+    lvl: fmtPD(z), note: 'Parent roof crown structure (verify SB2 load transfer under Rev 1 T1 modification).'
+  });
+});
+// Top SB3 header
+addBeam('main', [-1200, -280, 8355], [FRAME_W + 1200, -280, 8355], 380, 460, {
+  title: 'Roof Crown Top Beam (SB3)', size: 'Main Steel Frame', grade: 'Main Structure',
+  lvl: '+157.855 mPD', note: 'Reference top crown steelwork above LED wall.'
+});
+// Diagonal A-frames at T6, T7, T8
+[GRID_T6_X, GRID_T7_X, GRID_T8_X].forEach((gx, gi) => {
+  const lbl = ['T6', 'T7', 'T8'][gi];
+  addBeam('main', [gx, -1800, 0], [gx, -280, 8355], 280, 280, {
+    title: `Main Frame Leg (${lbl} Rear)`, size: 'Roof Crown Frame', grade: 'Main Structure',
+    lvl: '+149.50 to +157.86 mPD', note: `Grid ${lbl} primary inclined column.`
+  });
+  addBeam('main', [gx, -180, 0], [gx, -180, 8355], 260, 260, {
+    title: `Main Frame Column (${lbl} Front)`, size: 'Roof Crown Frame', grade: 'Main Structure',
+    lvl: '+149.50 to +157.86 mPD', note: `Grid ${lbl} vertical front column (behind S1 struts).`
+  });
+});
+// Concrete / Steel base slab context
+addBeam('main', [-1200, -800, -180], [FRAME_W + 1200, -800, -180], 2400, 360, {
+  title: 'Roof Crown Slab Base', size: 'Base Structure', grade: 'RC / Main',
+  lvl: '+149.50 mPD', note: 'Reference datum below LED wall (630mm clearance to bottom B1 rail).'
+});
+
+// =============================================================================
+// BUILD SIDEBAR LAYER CHECKBOXES
+// =============================================================================
+const layerListEl = document.getElementById('layer-list');
+LAYERS.forEach(l => {
+  const div = document.createElement('label');
+  div.className = 'layer-item';
+  div.innerHTML = `
+    <input type="checkbox" ${l.visible ? 'checked' : ''} onchange="toggleLayer('${l.id}', this.checked)">
+    <span class="swatch" style="background:${l.color}"></span>
+    <span class="layer-info">
+      <div class="layer-name">${l.name}</div>
+      <div class="layer-desc">${l.desc}</div>
+    </span>
+    <span class="layer-count">${l.count}</span>
+  `;
+  layerListEl.appendChild(div);
+});
+
+// =============================================================================
+// PURE JS 3D ENGINE (Zero External Dependencies — Works 100% Offline!)
+// =============================================================================
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let cw = 1, ch = 1, dpr = window.devicePixelRatio || 1;
+
+function resize() {
+  const r = canvas.parentElement.getBoundingClientRect();
+  cw = r.width; ch = r.height;
+  canvas.width = Math.max(1, cw * dpr);
+  canvas.height = Math.max(1, ch * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  render();
+}
+window.addEventListener('resize', resize);
+
+// Camera state
+let cam = {
+  target: [FRAME_W / 2, 260, 3400],
+  yaw: 0.62,     // radians
+  pitch: 0.22,
+  dist: 24000,
+};
+let animTarget = null;
+let xray = true;
+let highlightT1 = false;
+let measureMode = false;
+let measurePts = [];
+let selectedPart = null;
+let projectedHitBoxes = []; // for click-to-inspect & measure
+
+function setPreset(name) {
+  document.querySelectorAll('#sidebar .btn').forEach(b => b.classList.remove('active'));
+  const btn = [...document.querySelectorAll('#sidebar .btn')].find(b => b.textContent.toLowerCase().replace(/\s/g,'') === name.toLowerCase());
+  if (btn) btn.classList.add('active');
+  if (name === 'iso')      animTarget = { target: [FRAME_W/2, 200, 3400], yaw: 0.62, pitch: 0.22, dist: 24000 };
+  if (name === 'front')    animTarget = { target: [FRAME_W/2, 300, 3300], yaw: 0.0,   pitch: 0.03, dist: 24500 };
+  if (name === 'behind')   animTarget = { target: [FRAME_W/2, 200, 3300], yaw: Math.PI, pitch: 0.14, dist: 23000 };
+  if (name === 'subframe') {
+    layerMap.led.visible = false;
+    document.querySelectorAll('#layer-list input')[7].checked = false;
+    animTarget = { target: [FRAME_W/2, 250, 3300], yaw: 0.58, pitch: 0.26, dist: 20000 };
+  }
+  if (name === 'top')      animTarget = { target: [FRAME_W/2, 200, 3400], yaw: 0.0, pitch: 1.48, dist: 25000 };
+  if (name === 'side')     animTarget = { target: [GRID_T8_X, 200, 3400],  yaw: -Math.PI/2, pitch: 0.05, dist: 14000 };
+  startAnim();
+}
+
+function focusJoint(key) {
+  if (key === 't1')         animTarget = { target: [P1_X[2], 320, S1_Z[1]], yaw: -0.78, pitch: 0.25, dist: 3800 };
+  if (key === 'plan_brace') animTarget = { target: [(P1_X[0]+P1_X[1])/2, 280, S1_Z[2]], yaw: -0.5, pitch: 1.15, dist: 4500 };
+  if (key === 'detail_m')   animTarget = { target: [GRID_T7_X, 280, S1_Z[1]], yaw: -0.45, pitch: 0.18, dist: 3400 };
+  if (key === 'detail_f')   animTarget = { target: [P1_X[4], 540, B1_Z[4]], yaw: -1.1, pitch: 0.2, dist: 2600 };
+  if (key === 'detail_h')   animTarget = { target: [P1_X[4], 540, B1_Z[0]], yaw: -1.1, pitch: 0.18, dist: 2600 };
+  if (key === 'detail_cc')  animTarget = { target: [P1_X[16], 300, S1_Z[0] - 250], yaw: -Math.PI/2 + 0.08, pitch: 0.06, dist: 2900 };
+  startAnim();
+}
+
+function toggleLayer(id, checked) {
+  layerMap[id].visible = checked;
+  render();
+}
+function toggleXray() {
+  xray = !xray;
+  document.getElementById('btn-xray').classList.toggle('primary', xray);
+  render();
+}
+function toggleT1Highlight() {
+  highlightT1 = !highlightT1;
+  document.getElementById('btn-t1hi').classList.toggle('warn', highlightT1);
+  render();
+}
+function toggleMeasure() {
+  measureMode = !measureMode;
+  measurePts = [];
+  document.getElementById('btn-measure').classList.toggle('measure-on', measureMode);
+  document.getElementById('measure-hud').style.display = measureMode ? 'block' : 'none';
+  document.getElementById('measure-hud').textContent = 'Measure mode ON: Click 2 points on members to measure distance (mm).';
+  render();
+}
+function closeInspector() {
+  selectedPart = null;
+  document.getElementById('inspector').style.display = 'none';
+  render();
+}
+
+function startAnim() {
+  if (!animTarget) return;
+  const step = () => {
+    if (!animTarget) return;
+    let done = true;
+    for (const k of ['yaw','pitch','dist']) {
+      const diff = animTarget[k] - cam[k];
+      if (Math.abs(diff) > 0.002 && (k !== 'dist' || Math.abs(diff) > 8)) {
+        cam[k] += diff * 0.2; done = false;
+      } else cam[k] = animTarget[k];
+    }
+    for (let i=0;i<3;i++) {
+      const diff = animTarget.target[i] - cam.target[i];
+      if (Math.abs(diff) > 2) { cam.target[i] += diff * 0.2; done = false; }
+      else cam.target[i] = animTarget.target[i];
+    }
+    render();
+    if (!done) requestAnimationFrame(step);
+    else animTarget = null;
+  };
+  requestAnimationFrame(step);
+}
+
+// Project 3D world point (x,y,z with Z up) into 2D screen coords + camera depth
+function getBasis() {
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  // Camera position looking toward target
+  const dir = [sy * cp, cy * cp, sp]; // vector from target to camera (front is +Y)
+  const eye = [cam.target[0] + dir[0]*cam.dist, cam.target[1] + dir[1]*cam.dist, cam.target[2] + dir[2]*cam.dist];
+  // Orthonormal basis: forward = -dir, right = forward x up(0,0,1)
+  const fwd = [-dir[0], -dir[1], -dir[2]];
+  let rx = fwd[1], ry = -fwd[0], rz = 0;
+  const rl = Math.hypot(rx, ry) || 1;
+  rx /= rl; ry /= rl;
+  const ux = ry*fwd[2] - rz*fwd[1];
+  const uy = rz*fwd[0] - rx*fwd[2];
+  const uz = rx*fwd[1] - ry*fwd[0];
+  return { eye, fwd, right: [rx, ry, rz], up: [ux, uy, uz] };
+}
+
+function project(pt, basis) {
+  const dx = pt[0] - basis.eye[0];
+  const dy = pt[1] - basis.eye[1];
+  const dz = pt[2] - basis.eye[2];
+  const cx = dx*basis.right[0] + dy*basis.right[1] + dz*basis.right[2];
+  const cy = dx*basis.up[0] + dy*basis.up[1] + dz*basis.up[2];
+  const cz = dx*basis.fwd[0] + dy*basis.fwd[1] + dz*basis.fwd[2];
+  if (cz < 50) return null;
+  const f = Math.min(cw, ch) * 1.15;
+  return { x: cw/2 + (cx / cz) * f, y: ch/2 - (cy / cz) * f, z: cz };
+}
+
+function drawGridBubble(text, pt, basis) {
+  const p = project(pt, basis);
+  if (!p) return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.strokeStyle = '#0284c7';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#0369a1';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, p.x, p.y + 0.5);
+  ctx.restore();
+}
+
+function render() {
+  ctx.clearRect(0, 0, cw, ch);
+  const basis = getBasis();
+  const drawList = [];
+  projectedHitBoxes = [];
+
+  for (let i = 0; i < parts.length; i++) {
+    const pt = parts[i];
+    if (!layerMap[pt.layer].visible) continue;
+    const a = project(pt.p1, basis);
+    const b = project(pt.p2, basis);
+    if (!a || !b) continue;
+    const depth = (a.z + b.z) * 0.5;
+    drawList.push({ pt, a, b, depth });
+  }
+
+  // Sort back-to-front (painter's algorithm)
+  drawList.sort((u, v) => v.depth - u.depth);
+
+  const f = Math.min(cw, ch) * 1.15;
+
+  for (const item of drawList) {
+    const { pt, a, b, depth } = item;
+    let color = layerMap[pt.layer].color;
+    let alpha = 1.0;
+    let strokeCol = 'rgba(15,23,42,0.45)';
+    let pxW = Math.max(1.2, (pt.w / depth) * f);
+
+    if (pt.layer === 'main') {
+      alpha = xray ? 0.24 : 0.72;
+      strokeCol = xray ? 'rgba(100,116,139,0.22)' : 'rgba(51,65,85,0.45)';
+    } else if (pt.layer === 'led') {
+      alpha = xray ? 0.16 : 0.78;
+      strokeCol = xray ? 'rgba(71,85,105,0.25)' : 'rgba(30,41,59,0.5)';
+      color = xray ? '#cbd5e1' : '#334155';
+    } else if (pt.layer === 't1' && highlightT1) {
+      color = '#dc2626';
+      pxW = Math.max(3.0, pxW * 1.45);
+      strokeCol = '#7f1d1d';
+    } else if (highlightT1 && pt.layer !== 't1' && pt.layer !== 'main' && pt.layer !== 'led') {
+      alpha = 0.22;
+    }
+
+    if (selectedPart && selectedPart.id === pt.id) {
+      color = '#f59e0b';
+      strokeCol = '#78350f';
+      alpha = 1.0;
+      pxW = Math.max(pxW + 2, 4);
+    }
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.lineCap = 'butt';
+    if (pt.layer === 'led' || pt.layer === 'main' || pt.layer === 'jb') {
+      // Draw crisp quad/polygon approximation using screen perpendicular thickness
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const dl = Math.hypot(dx, dy) || 1;
+      const nx = (-dy / dl) * (pxW * 0.5), ny = (dx / dl) * (pxW * 0.5);
+      ctx.fillStyle = color;
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      ctx.moveTo(a.x + nx, a.y + ny); ctx.lineTo(b.x + nx, b.y + ny);
+      ctx.lineTo(b.x - nx, b.y - ny); ctx.lineTo(a.x - nx, a.y - ny);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    } else {
+      // Crisp shaded structural steel line member
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = pxW + 1.2;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1, pxW - 0.2);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    ctx.restore();
+
+    if (pt.layer !== 'main' && pt.layer !== 'led') {
+      projectedHitBoxes.push({ pt, a, b, pxW: Math.max(6, pxW + 4) });
+    }
+  }
+
+  // Grid bubbles
+  drawGridBubble('T6', [GRID_T6_X, -200, 9200], basis);
+  drawGridBubble('T7', [GRID_T7_X, -200, 9200], basis);
+  drawGridBubble('T8', [GRID_T8_X, -200, 9200], basis);
+
+  // Measure line overlay
+  if (measurePts.length > 0) {
+    ctx.save();
+    for (const mp of measurePts) {
+      const sp = project(mp, basis);
+      if (!sp) continue;
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, 4.5, 0, Math.PI*2); ctx.fill();
+    }
+    if (measurePts.length === 2) {
+      const s1 = project(measurePts[0], basis);
+      const s2 = project(measurePts[1], basis);
+      if (s1 && s2) {
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 3]);
+        ctx.beginPath(); ctx.moveTo(s1.x, s1.y); ctx.lineTo(s2.x, s2.y); ctx.stroke();
+        const dist = Math.round(Math.hypot(
+          measurePts[1][0]-measurePts[0][0],
+          measurePts[1][1]-measurePts[0][1],
+          measurePts[1][2]-measurePts[0][2]
+        ));
+        document.getElementById('measure-hud').textContent = `Measured Distance: ${dist.toLocaleString()} mm  (Click again to restart)`;
+      }
+    }
+    ctx.restore();
+  }
+}
+
+// Hit testing segment distance in 2D
+function distToSeg(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const len2 = dx*dx + dy*dy;
+  let t = len2 ? ((px - x1)*dx + (py - y1)*dy) / len2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x1 + t*dx), py - (y1 + t*dy));
+}
+
+// Mouse interactions (orbit, pan, zoom, click-to-inspect / measure)
+let dragging = false, rightDrag = false, moved = false, lastX = 0, lastY = 0;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('mousedown', e => {
+  dragging = true; rightDrag = (e.button === 2 || e.shiftKey); moved = false;
+  lastX = e.clientX; lastY = e.clientY;
+  animTarget = null;
+});
+window.addEventListener('mouseup', e => {
+  if (dragging && !moved) handleClick(e);
+  dragging = false;
+});
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  if (Math.hypot(dx, dy) > 2) moved = true;
+  lastX = e.clientX; lastY = e.clientY;
+  if (rightDrag) {
+    const basis = getBasis();
+    const scale = cam.dist * 0.0014;
+    for (let i=0;i<3;i++) {
+      cam.target[i] -= basis.right[i] * dx * scale;
+      cam.target[i] += basis.up[i] * dy * scale;
+    }
+  } else {
+    cam.yaw += dx * 0.006;
+    cam.pitch = Math.max(-1.45, Math.min(1.52, cam.pitch + dy * 0.006));
+  }
+  render();
+});
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  animTarget = null;
+  cam.dist = Math.max(1200, Math.min(52000, cam.dist * (e.deltaY > 0 ? 1.12 : 0.89)));
+  render();
+}, { passive: false });
+
+function handleClick(e) {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  // Find nearest hit from front-most (end of array)
+  let hit = null;
+  for (let i = projectedHitBoxes.length - 1; i >= 0; i--) {
+    const hb = projectedHitBoxes[i];
+    if (distToSeg(mx, my, hb.a.x, hb.a.y, hb.b.x, hb.b.y) <= hb.pxW * 0.7) {
+      hit = hb.pt; break;
+    }
+  }
+  if (!hit) return;
+
+  if (measureMode) {
+    if (measurePts.length === 2) measurePts = [];
+    measurePts.push(hit.mid.slice());
+    if (measurePts.length === 1) {
+      document.getElementById('measure-hud').textContent = `Point 1 selected (${hit.meta.title}). Click Point 2...`;
+    }
+    render();
+    return;
+  }
+
+  selectedPart = hit;
+  document.getElementById('ins-title').textContent = hit.meta.title;
+  document.getElementById('ins-size').textContent = hit.meta.size;
+  document.getElementById('ins-grade').textContent = hit.meta.grade;
+  document.getElementById('ins-len').textContent = hit.len.toLocaleString() + ' mm';
+  document.getElementById('ins-lvl').textContent = hit.meta.lvl;
+  document.getElementById('ins-note').textContent = hit.meta.note;
+  document.getElementById('inspector').style.display = 'block';
+  render();
+}
+
+resize();
+</script>
+</body>
+</html>
